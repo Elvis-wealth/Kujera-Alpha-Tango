@@ -10,8 +10,11 @@ const envSchema = z.object({
   GEMINI_API_KEY: z.string().min(1, "GEMINI_API_KEY is required"),
   CRON_SECRET: z.string().min(1, "CRON_SECRET is required"),
   APP_URL: z.string().url("APP_URL must be a valid URL"),
-  EMAIL_API_KEY: z.string().optional().default(""),
-  EMAIL_FROM: z.string().min(1, "EMAIL_FROM is required").default("hello@kujera.app"),
+  EMAIL_FROM: z.string().optional().default(""),
+  SMTP_HOST: z.string().optional().default(""),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().optional().default(""),
+  SMTP_PASS: z.string().optional().default(""),
   RATE_LIMIT_SALT: z.string().min(16, "RATE_LIMIT_SALT must be at least 16 characters"),
 });
 
