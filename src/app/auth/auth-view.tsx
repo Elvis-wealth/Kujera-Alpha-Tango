@@ -110,18 +110,18 @@ const pillStyle: CSSProperties = {
   borderRadius: "var(--radius-full)",
   backgroundColor: "var(--surface-container-lowest)",
   border: "var(--border-hairline) solid var(--outline-variant)",
-  fontSize: "var(--font-size-label-medium)",
-  lineHeight: "var(--line-height-label-medium)",
-  fontWeight: "var(--font-weight-label-medium)",
-  letterSpacing: "var(--letter-spacing-label-medium)",
+  fontSize: "var(--font-size-label-small)",
+  lineHeight: "var(--line-height-label-small)",
+  fontWeight: "var(--font-weight-label-small)",
+  letterSpacing: "var(--letter-spacing-label-small)",
 };
 
 const passwordRequirements: { label: string; test: (value: string) => boolean }[] = [
   { label: "Minimum 10 characters", test: (value) => value.length >= 10 },
-  { label: "Uppercase", test: (value) => /[A-Z]/.test(value) },
-  { label: "Lowercase", test: (value) => /[a-z]/.test(value) },
-  { label: "Number", test: (value) => /[0-9]/.test(value) },
-  { label: "Special character", test: (value) => /[^A-Za-z0-9]/.test(value) },
+  { label: "1 uppercase", test: (value) => /[A-Z]/.test(value) },
+  { label: "1 lowercase", test: (value) => /[a-z]/.test(value) },
+  { label: "1 number", test: (value) => /[0-9]/.test(value) },
+  { label: "1 special character", test: (value) => /[^A-Za-z0-9]/.test(value) },
 ];
 
 const footerTextStyle: CSSProperties = {
@@ -310,9 +310,12 @@ function PasswordField({
 }
 
 function SignupForm({ onSwitch }: { onSwitch: (view: View) => void }) {
+  const [spaceName, setSpaceName] = useState("");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [dpaAccepted, setDpaAccepted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [formError, setFormError] = useState<string | undefined>(undefined);
   const successRef = useRef<HTMLDivElement>(null);
@@ -343,12 +346,15 @@ function SignupForm({ onSwitch }: { onSwitch: (view: View) => void }) {
     );
   }
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     let error: string | undefined;
     let focusId: string | undefined;
-    if (fullName.trim().split(/\s+/).length < 2) {
+    if (spaceName.trim() === "") {
+      error = "Enter your space name.";
+      focusId = "spaceName";
+    } else if (fullName.trim().split(/\s+/).length < 2) {
       error = "Enter your first and last name.";
       focusId = "fullName";
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -357,6 +363,21 @@ function SignupForm({ onSwitch }: { onSwitch: (view: View) => void }) {
     } else if (password.length < 10) {
       error = "Password must be at least 10 characters.";
       focusId = "password";
+    } else if (!/[A-Z]/.test(password)) {
+      error = "Password needs at least 1 uppercase letter.";
+      focusId = "password";
+    } else if (!/[a-z]/.test(password)) {
+      error = "Password needs at least 1 lowercase letter.";
+      focusId = "password";
+    } else if (!/[0-9]/.test(password)) {
+      error = "Password needs at least 1 number.";
+      focusId = "password";
+    } else if (!/[^A-Za-z0-9]/.test(password)) {
+      error = "Password needs at least 1 special character.";
+      focusId = "password";
+    } else if (!dpaAccepted) {
+      error = "You must accept the terms and the data processing agreement.";
+      focusId = "dpaAccepted";
     }
 
     if (error) {
@@ -368,11 +389,43 @@ function SignupForm({ onSwitch }: { onSwitch: (view: View) => void }) {
     }
 
     setFormError(undefined);
-    setSubmitted(true);
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ spaceName, ownerName: fullName, email, password, dpaAccepted }),
+      });
+
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as
+          | { error?: { message?: string } }
+          | null;
+        setFormError(data?.error?.message ?? "Something went wrong. Please try again.");
+        setSubmitting(false);
+        return;
+      }
+
+      window.location.href = "/owner";
+    } catch {
+      setFormError("Something went wrong. Please try again.");
+      setSubmitting(false);
+    }
   };
 
   return (
     <form noValidate onSubmit={handleSubmit} style={{ ...formStyle, gap: "var(--spacing-150)" }}>
+      <Field
+        id="spaceName"
+        label="Space Name"
+        type="text"
+        autoComplete="organization"
+        placeholder="e.g. Wuse Hub"
+        value={spaceName}
+        onChange={(e) => setSpaceName(e.target.value)}
+        required
+        validate={(value) => (value.trim() === "" ? "Enter your space name" : undefined)}
+      />
       <Field
         id="fullName"
         label="Full Name"
@@ -395,7 +448,7 @@ function SignupForm({ onSwitch }: { onSwitch: (view: View) => void }) {
         autoComplete="email"
         placeholder="amaka@example.ng"
         value={email}
-        onChange={(e) => setEmail(e.target.value)}
+        onChange={(e) => setEmail(e.target.value.toLowerCase())}
         required
         liveValidate={(value) => {
           if (value === "") return undefined;
@@ -409,22 +462,38 @@ function SignupForm({ onSwitch }: { onSwitch: (view: View) => void }) {
         label="Password"
         autoComplete="new-password"
         value={password}
-        onChange={(e) => setPassword(e.target.value)}
+        onChange={(e) => setPassword(e.target.value.trim())}
         minLength={10}
         hint
       />
+      <label
+        htmlFor="dpaAccepted"
+        style={{
+          display: "flex",
+          alignItems: "flex-start",
+          gap: "var(--spacing-100)",
+          cursor: "pointer",
+        }}
+      >
+        <input
+          id="dpaAccepted"
+          type="checkbox"
+          checked={dpaAccepted}
+          onChange={(e) => setDpaAccepted(e.target.checked)}
+          required
+          style={{ marginTop: "var(--spacing-25)" }}
+        />
+        <span style={termsTextStyle}>I agree to the Terms and the data processing agreement</span>
+      </label>
       {formError && (
         <p role="alert" style={errorTextStyle}>
           <CircleAlert size={16} aria-hidden="true" />
           <span>{formError}</span>
         </p>
       )}
-      <button type="submit" className="btn-filled" style={submitStyle}>
-        Get Started
+      <button type="submit" className="btn-filled" style={submitStyle} disabled={submitting}>
+        {submitting ? "Sending…" : "Get Started"}
       </button>
-      <p style={termsTextStyle}>
-        By clicking Get Started, you agree to all our terms and conditions.
-      </p>
       <p style={footerTextStyle}>
         Already have an account?{" "}
         <button type="button" className="auth-link" style={switchLinkStyle} onClick={() => onSwitch("login")}>
@@ -438,13 +507,37 @@ function SignupForm({ onSwitch }: { onSwitch: (view: View) => void }) {
 function LoginForm({ onSwitch }: { onSwitch: (view: View) => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | undefined>(undefined);
 
   const isLoginValid =
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && password !== "";
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    // Sign-in is handled by the server later; no client-side action yet.
+    setFormError(undefined);
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as
+          | { error?: { message?: string } }
+          | null;
+        setFormError(data?.error?.message ?? "Something went wrong. Please try again.");
+        setSubmitting(false);
+        return;
+      }
+
+      window.location.href = "/owner";
+    } catch {
+      setFormError("Something went wrong. Please try again.");
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -456,7 +549,7 @@ function LoginForm({ onSwitch }: { onSwitch: (view: View) => void }) {
         autoComplete="email"
         placeholder="amaka@example.ng"
         value={email}
-        onChange={(e) => setEmail(e.target.value)}
+        onChange={(e) => setEmail(e.target.value.toLowerCase())}
         required
       />
       <PasswordField
@@ -464,15 +557,21 @@ function LoginForm({ onSwitch }: { onSwitch: (view: View) => void }) {
         label="Password"
         autoComplete="current-password"
         value={password}
-        onChange={(e) => setPassword(e.target.value)}
+        onChange={(e) => setPassword(e.target.value.trim())}
         action={
           <button type="button" className="auth-link" style={switchLinkStyle} onClick={() => onSwitch("forgot")}>
             Forgot password?
           </button>
         }
       />
-      <button type="submit" className="btn-filled" style={submitStyle} disabled={!isLoginValid}>
-        Log In
+      {formError && (
+        <p role="alert" style={errorTextStyle}>
+          <CircleAlert size={16} aria-hidden="true" />
+          <span>{formError}</span>
+        </p>
+      )}
+      <button type="submit" className="btn-filled" style={submitStyle} disabled={!isLoginValid || submitting}>
+        {submitting ? "Logging in…" : "Log In"}
       </button>
       <p style={footerTextStyle}>
         Don&apos;t have an account?{" "}
@@ -486,7 +585,9 @@ function LoginForm({ onSwitch }: { onSwitch: (view: View) => void }) {
 
 function ForgotForm({ onSwitch }: { onSwitch: (view: View) => void }) {
   const [email, setEmail] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [formError, setFormError] = useState<string | undefined>(undefined);
 
   if (submitted) {
     return (
@@ -506,9 +607,31 @@ function ForgotForm({ onSwitch }: { onSwitch: (view: View) => void }) {
     );
   }
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setSubmitted(true);
+    setFormError(undefined);
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/auth/forgot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as
+          | { error?: { message?: string } }
+          | null;
+        setFormError(data?.error?.message ?? "Something went wrong. Please try again.");
+        setSubmitting(false);
+        return;
+      }
+
+      setSubmitted(true);
+    } catch {
+      setFormError("Something went wrong. Please try again.");
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -520,11 +643,17 @@ function ForgotForm({ onSwitch }: { onSwitch: (view: View) => void }) {
         autoComplete="email"
         placeholder="amaka@example.ng"
         value={email}
-        onChange={(e) => setEmail(e.target.value)}
+        onChange={(e) => setEmail(e.target.value.toLowerCase())}
         required
       />
-      <button type="submit" className="btn-filled" style={submitStyle}>
-        Send reset link
+      {formError && (
+        <p role="alert" style={errorTextStyle}>
+          <CircleAlert size={16} aria-hidden="true" />
+          <span>{formError}</span>
+        </p>
+      )}
+      <button type="submit" className="btn-filled" style={submitStyle} disabled={submitting}>
+        {submitting ? "Sending…" : "Send reset link"}
       </button>
       <p style={footerTextStyle}>
         <button type="button" className="auth-link" style={switchLinkStyle} onClick={() => onSwitch("login")}>

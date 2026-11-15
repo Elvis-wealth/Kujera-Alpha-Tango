@@ -9,6 +9,7 @@ export interface ResolvedSession {
   sessionId: string;
   userId: string;
   email: string;
+  emailVerified: boolean;
   organisationId: string;
   memberId: string | null;
   staffId: string | null;
@@ -45,6 +46,7 @@ export async function getSession(): Promise<ResolvedSession | null> {
     sessionId: result.sessionId,
     userId: result.userId,
     email: result.email,
+    emailVerified: result.emailVerified,
     organisationId: result.organisationId,
     memberId: result.memberId,
     staffId: result.staffId,

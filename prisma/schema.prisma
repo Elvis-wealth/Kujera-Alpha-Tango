@@ -151,6 +151,7 @@ enum AuthTokenPurpose {
   MEMBER_INVITE
   STAFF_INVITE
   PASSWORD_RESET
+  EMAIL_VERIFICATION
 }
 
 enum InfoKind {
@@ -349,24 +350,6 @@ model AuthToken {
 
   @@index([email, purpose])
   @@index([organisationId, purpose])
-}
-
-// Pending self sign-up (FR-17). Global, like User. Closed to the app role.
-model SpaceSignup {
-  id                String    @id @default(cuid())
-  spaceName         String    @db.VarChar(120)
-  ownerName         String    @db.VarChar(120)
-  email             String // lower-cased
-  passwordHash      String // argon2id
-  dpaAcceptedAt     DateTime
-  tokenHash         String    @unique
-  expiresAt         DateTime
-  confirmedAt       DateTime?
-  organisationId    String? // set when confirmed
-  ipHash            String? // for sign-up rate limits
-  createdAt         DateTime  @default(now())
-
-  @@index([email, createdAt])
 }
 
 model Member {
